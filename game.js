@@ -194,10 +194,10 @@
       state.wind = { angle: 0, strength: 25, targetAngle: 0, targetStrength: 25, timer: 6 };
     } else {
       state.platforms = [
-        { x: 150, y: 340, w: 120, h: 18 },
-        { x: 380, y: 250, w: 125, h: 18 },
-        { x: 620, y: 310, w: 120, h: 18 },
-        { x: 770, y: 210, w: 110, h: 18 },
+        { x: 150, y: 340, w: 120, h: 18, baseX: 150, baseY: 340, ampX: 45, ampY: 0, speed: 1.4, phase: 0 },
+        { x: 380, y: 250, w: 125, h: 18, baseX: 380, baseY: 250, ampX: 0, ampY: 38, speed: 1.8, phase: 1.2 },
+        { x: 620, y: 310, w: 120, h: 18, baseX: 620, baseY: 310, ampX: 50, ampY: 0, speed: 1.6, phase: 2.4 },
+        { x: 770, y: 210, w: 110, h: 18, baseX: 770, baseY: 210, ampX: 0, ampY: 32, speed: 2.0, phase: 0.7 },
       ];
       state.rocks = [
         { x: 220, y: H - 56, rx: 30, ry: 22 },
@@ -213,10 +213,10 @@
         { x: 635, w: 80 },
       ];
       state.obstacles = [
-        { x: 295, y: 150, w: 28, h: 90 },
-        { x: 465, y: H - 125, w: 28, h: 73 },
-        { x: 560, y: 130, w: 28, h: 85 },
-        { x: 720, y: H - 115, w: 26, h: 63 },
+        { x: 295, y: 150, w: 28, h: 90, baseY: 150, ampY: 42, speed: 1.7, phase: 0 },
+        { x: 465, y: H - 125, w: 28, h: 73, baseY: H - 125, ampY: 25, speed: 1.5, phase: 1.5 },
+        { x: 560, y: 130, w: 28, h: 85, baseY: 130, ampY: 48, speed: 1.9, phase: 2.8 },
+        { x: 720, y: H - 115, w: 26, h: 63, baseY: H - 115, ampY: 22, speed: 1.4, phase: 0.9 },
       ];
       state.fertileZones = [
         { x: 420, y: H - 52 },
@@ -451,6 +451,17 @@
     } else if (seed.y > maxY) {
       seed.y = maxY;
       seed.vy = 0;
+    }
+
+    // Update moving platforms and shifting terrain in Level 2 before collision checks
+    if (state.level === 2) {
+      for (const plat of state.platforms) {
+        if (plat.ampX) plat.x = plat.baseX + Math.sin(state.time * plat.speed + plat.phase) * plat.ampX;
+        if (plat.ampY) plat.y = plat.baseY + Math.sin(state.time * plat.speed + plat.phase) * plat.ampY;
+      }
+      for (const obs of state.obstacles) {
+        if (obs.ampY) obs.y = obs.baseY + Math.sin(state.time * obs.speed + obs.phase) * obs.ampY;
+      }
     }
 
     // Platform collision boundaries (AABB vs circle)
