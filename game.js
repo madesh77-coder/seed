@@ -9,6 +9,8 @@
   const seedCount = document.getElementById("seedCount");
   const carriedCount = document.getElementById("carriedCount");
   const timerValue = document.getElementById("timerValue");
+  const levelBadge = document.getElementById("levelBadge");
+  const hudRestartBtn = document.getElementById("hudRestartBtn");
   const muteBtn = document.getElementById("muteBtn");
 
   const startScreen = document.getElementById("startScreen");
@@ -300,6 +302,7 @@
     seedCount.textContent = state.seedsCollected;
     carriedCount.textContent = state.carriedSeeds;
     timerValue.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    levelBadge.textContent = `Level ${state.level}`;
   }
 
   function spawnCollectible() {
@@ -1149,6 +1152,10 @@
     hud.classList.remove("hidden");
     const nextLvl = Number(restartBtn.dataset.nextLevel || "1");
     setupLevel(nextLvl);
+  });
+
+  hudRestartBtn.addEventListener("click", () => {
+    setupLevel(state.level);
   });
 
   muteBtn.addEventListener("click", () => {
