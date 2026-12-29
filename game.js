@@ -66,6 +66,9 @@
     },
     clouds: [],
     particles: [],
+    trees: [],
+    platforms: [],
+    rocks: [],
     collectibles: [],
     hazards: [],
     spawnTimer: 0,
@@ -75,7 +78,7 @@
   function initAmbient() {
     state.clouds = Array.from({ length: 7 }, (_, i) => ({
       x: (W / 7) * i + Math.random() * 60,
-      y: 45 + Math.random() * 140,
+      y: 45 + Math.random() * 120,
       scale: 0.7 + Math.random() * 0.7,
       speed: 18 + Math.random() * 18,
     }));
@@ -88,6 +91,26 @@
       speedY: -8 + Math.random() * 16,
       alpha: 0.25 + Math.random() * 0.45,
     }));
+
+    state.trees = [
+      { x: 110, scale: 0.9 },
+      { x: 310, scale: 1.1 },
+      { x: 560, scale: 0.85 },
+      { x: 780, scale: 1.15 },
+      { x: 910, scale: 0.95 },
+    ];
+
+    state.platforms = [
+      { x: 190, y: 365, w: 140, h: 18 },
+      { x: 430, y: 295, w: 150, h: 18 },
+      { x: 680, y: 345, w: 145, h: 18 },
+    ];
+
+    state.rocks = [
+      { x: 260, y: H - 56, rx: 28, ry: 20 },
+      { x: 520, y: H - 56, rx: 34, ry: 24 },
+      { x: 790, y: H - 56, rx: 26, ry: 18 },
+    ];
   }
 
   function resetGame() {
@@ -229,7 +252,7 @@
     const minX = 28;
     const maxX = W - 28;
     const minY = 34;
-    const maxY = H - 52;
+    const maxY = H - 62;
     if (seed.x < minX) {
       seed.x = minX;
       seed.vx = 0;
@@ -243,6 +266,42 @@
     } else if (seed.y > maxY) {
       seed.y = maxY;
       seed.vy = 0;
+    }
+
+    // Platform collision boundaries (AABB vs circle)
+    for (const plat of state.platforms) {
+      const closestX = Math.max(plat.x, Math.min(seed.x, plat.x + plat.w));
+      const closestY = Math.max(plat.y, Math.min(seed.y, plat.y + plat.h));
+      const dx = seed.x - closestX;
+      const dy = seed.y - closestY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < seed.radius * seed.radius) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = seed.radius - dist;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        seed.x += nx * overlap;
+        seed.y += ny * overlap;
+        if (ny < -0.5 && seed.vy > 0) seed.vy = 0;
+        if (ny > 0.5 && seed.vy < 0) seed.vy = 0;
+        if (Math.abs(nx) > 0.5) seed.vx = 0;
+      }
+    }
+
+    // Rock collision boundaries (circle vs ellipse approximation)
+    for (const rock of state.rocks) {
+      const rockRadius = (rock.rx + rock.ry) * 0.45;
+      const dx = seed.x - rock.x;
+      const dy = seed.y - rock.y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      const minDist = seed.radius + rockRadius;
+      if (dist < minDist) {
+        const overlap = minDist - dist;
+        seed.x += (dx / dist) * overlap;
+        seed.y += (dy / dist) * overlap;
+        seed.vx *= 0.5;
+        seed.vy = Math.min(seed.vy, 0);
+      }
     }
 
     // Distance & hydration drain
@@ -348,12 +407,60 @@
     }
 
     // Distant hills (parallax)
-    drawHills(0.25, "#74a87d", H - 135, 36);
-    drawHills(0.5, "#4c8c5a", H - 85, 28);
+    drawHills(0.25, "#74a87d", H - 145, 36);
+    drawHills(0.5, "#4c8c5a", H - 98, 26);
 
-    // Foreground meadow strip
-    ctx.fillStyle = "#2d6a4f";
-    ctx.fillRect(0, H - 42, W, 42);
+    // Background trees
+    for (const t of state.trees) {
+      drawTree(t.x, H - 52, t.scale);
+    }
+
+    // Soil & Grass ground
+    ctx.fillStyle = "#5c3d28";
+    ctx.fillRect(0, H - 46, W, 46);
+    ctx.fillStyle = "#482e1d";
+    for (let x = 20; x < W; x += 55) {
+      ctx.beginPath();
+      ctx.arc(x, H - 22, 4, 0, Math.PI * 2);
+      ctx.arc(x + 22, H - 12, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lush grass top strip
+    ctx.fillStyle = "#3a8f4d";
+    ctx.fillRect(0, H - 52, W, 10);
+    ctx.fillStyle = "#52b765";
+    for (let x = 0; x < W; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, H - 52);
+      ctx.lineTo(x + 5, H - 62);
+      ctx.lineTo(x + 10, H - 52);
+      ctx.fill();
+    }
+
+    // Platforms (mossy wood)
+    for (const plat of state.platforms) {
+      ctx.fillStyle = "#6b4423";
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 6);
+      ctx.fill();
+      ctx.fillStyle = "#52b765";
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.w, 6, [6, 6, 0, 0]);
+      ctx.fill();
+    }
+
+    // Rocks
+    for (const rock of state.rocks) {
+      ctx.fillStyle = "#6c757d";
+      ctx.beginPath();
+      ctx.ellipse(rock.x, rock.y, rock.rx, rock.ry, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#8d99ae";
+      ctx.beginPath();
+      ctx.ellipse(rock.x - 5, rock.y - 4, rock.rx * 0.55, rock.ry * 0.45, 0, Math.PI, 0);
+      ctx.fill();
+    }
 
     // Floating pollen
     for (const p of state.particles) {
@@ -362,6 +469,31 @@
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  function drawTree(x, groundY, scale) {
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.scale(scale, scale);
+
+    // Trunk
+    ctx.fillStyle = "#6d4c3d";
+    ctx.fillRect(-9, -68, 18, 68);
+
+    // Leafy canopy
+    ctx.fillStyle = "#2d6a4f";
+    ctx.beginPath();
+    ctx.arc(0, -82, 34, 0, Math.PI * 2);
+    ctx.arc(-22, -66, 24, 0, Math.PI * 2);
+    ctx.arc(22, -66, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#40916c";
+    ctx.beginPath();
+    ctx.arc(-6, -88, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   function drawHills(speedFactor, color, baseY, amp) {
