@@ -53,6 +53,7 @@
 
   const state = {
     running: false,
+    level: 1,
     score: 0,
     seedsCollected: 0,
     carriedSeeds: 0,
@@ -143,11 +144,12 @@
 
   function resetGame() {
     state.running = true;
+    state.level = 1;
     state.score = 0;
     state.seedsCollected = 0;
     state.carriedSeeds = 0;
     state.distance = 0;
-    state.timeLeft = 60;
+    state.timeLeft = 90;
     state.hydration = 100;
     state.scrollSpeed = 170;
     state.time = 0;
@@ -168,8 +170,14 @@
       { x: 640, y: 180, r: 12, type: "seed", bobOffset: 4.2 },
     ];
     state.hazards = [];
-    state.spawnTimer = 0.4;
-    state.hazardTimer = 1.2;
+    // Gentle training wind in Level 1
+    state.wind = {
+      angle: 0,
+      strength: 25,
+      targetAngle: 0,
+      targetStrength: 25,
+      timer: 6,
+    };
     // Fertile location deposit zone (right side of meadow)
     const fertileX = W - 95;
     const fertileY = H - 58;
@@ -528,7 +536,9 @@
 
     updateHud();
 
-    if (state.distance >= GOAL_DISTANCE) {
+    if (state.level === 1 && state.seedsCollected >= 3) {
+      endGame(true);
+    } else if (state.distance >= GOAL_DISTANCE) {
       endGame(true);
     } else if (state.timeLeft <= 0) {
       endGame(false, "timeout");
@@ -706,6 +716,33 @@
     ctx.restore();
   }
 
+  function drawTutorialBanner() {
+    let tip = "Level 1 Training: Use WASD or Arrow Keys to fly";
+    if (state.carriedSeeds > 0) {
+      tip = "Great! Now carry your seed to FERTILE SOIL on the right to plant it";
+    } else if (state.seedsCollected > 0 && state.seedsCollected < 3) {
+      tip = `Awesome! Plant ${3 - state.seedsCollected} more seed(s) — watch the WIND arrow`;
+    } else if (state.time > 4) {
+      tip = "Touch a green seed to collect & carry it";
+    }
+
+    ctx.save();
+    ctx.fillStyle = "rgba(16, 36, 25, 0.78)";
+    ctx.strokeStyle = "rgba(127, 209, 122, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(18, H - 38, 520, 28, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f3f7ec";
+    ctx.font = "600 12px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tip, 32, H - 24);
+    ctx.restore();
+  }
+
   function drawHills(speedFactor, color, baseY, amp) {
     const offset = (state.time * state.scrollSpeed * speedFactor) % W;
     ctx.fillStyle = color;
@@ -860,6 +897,7 @@
     if (state.running) {
       drawSeed();
       drawWindIndicator();
+      if (state.level === 1) drawTutorialBanner();
     }
 
     if (state.popups) {
@@ -918,6 +956,33 @@
     ctx.fill();
     ctx.restore();
 
+    ctx.restore();
+  }
+
+  function drawTutorialBanner() {
+    let tip = "Level 1 Training: Use WASD or Arrow Keys to fly";
+    if (state.carriedSeeds > 0) {
+      tip = "Great! Now carry your seed to FERTILE SOIL on the right to plant it";
+    } else if (state.seedsCollected > 0 && state.seedsCollected < 3) {
+      tip = `Awesome! Plant ${3 - state.seedsCollected} more seed(s) — watch the WIND arrow`;
+    } else if (state.time > 4) {
+      tip = "Touch a green seed to collect & carry it";
+    }
+
+    ctx.save();
+    ctx.fillStyle = "rgba(16, 36, 25, 0.78)";
+    ctx.strokeStyle = "rgba(127, 209, 122, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(18, H - 38, 520, 28, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f3f7ec";
+    ctx.font = "600 12px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tip, 32, H - 24);
     ctx.restore();
   }
 
