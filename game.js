@@ -6,6 +6,7 @@
   const hydrationBar = document.getElementById("hydrationBar");
   const progressBar = document.getElementById("progressBar");
   const scoreValue = document.getElementById("scoreValue");
+  const seedCount = document.getElementById("seedCount");
   const muteBtn = document.getElementById("muteBtn");
 
   const startScreen = document.getElementById("startScreen");
@@ -51,6 +52,7 @@
   const state = {
     running: false,
     score: 0,
+    seedsCollected: 0,
     distance: 0,
     hydration: 100,
     scrollSpeed: 170,
@@ -116,6 +118,7 @@
   function resetGame() {
     state.running = true;
     state.score = 0;
+    state.seedsCollected = 0;
     state.distance = 0;
     state.hydration = 100;
     state.scrollSpeed = 170;
@@ -129,7 +132,13 @@
       angle: 0,
       invuln: 0,
     };
-    state.collectibles = [];
+    state.collectibles = [
+      { x: 260, y: 330, r: 12, type: "seed", bobOffset: 0.4 },
+      { x: 505, y: 260, r: 12, type: "seed", bobOffset: 1.5 },
+      { x: 750, y: 310, r: 12, type: "seed", bobOffset: 2.6 },
+      { x: 380, y: 150, r: 12, type: "seed", bobOffset: 3.4 },
+      { x: 640, y: 180, r: 12, type: "seed", bobOffset: 4.2 },
+    ];
     state.hazards = [];
     state.spawnTimer = 0.4;
     state.hazardTimer = 1.2;
@@ -141,15 +150,17 @@
     const pct = Math.min(100, (state.distance / GOAL_DISTANCE) * 100);
     progressBar.style.width = `${pct}%`;
     scoreValue.textContent = Math.floor(state.score);
+    seedCount.textContent = state.seedsCollected;
   }
 
   function spawnCollectible() {
-    const isWater = Math.random() < 0.55;
+    const roll = Math.random();
+    const type = roll < 0.4 ? "seed" : roll < 0.75 ? "water" : "sun";
     state.collectibles.push({
       x: W + 30,
       y: 70 + Math.random() * (H - 170),
-      r: isWater ? 11 : 12,
-      type: isWater ? "water" : "sun",
+      r: type === "water" ? 11 : 12,
+      type,
       bobOffset: Math.random() * Math.PI * 2,
     });
   }
@@ -331,7 +342,11 @@
 
       const dist = Math.hypot(seed.x - item.x, seed.y - item.y);
       if (dist < seed.radius + item.r) {
-        if (item.type === "water") {
+        if (item.type === "seed") {
+          state.seedsCollected += 1;
+          state.score += 40;
+          playTone(659.25, 0.12, "triangle", 0.09);
+        } else if (item.type === "water") {
           state.hydration = Math.min(100, state.hydration + 18);
           state.score += 25;
           playTone(587.33, 0.1, "sine", 0.08);
@@ -552,7 +567,18 @@
     for (const item of state.collectibles) {
       ctx.save();
       ctx.translate(item.x, item.y);
-      if (item.type === "water") {
+      if (item.type === "seed") {
+        ctx.fillStyle = "#8bc34a";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, item.r * 0.65, item.r * 0.95, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f1faee";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -item.r * 0.7);
+        ctx.quadraticCurveTo(6, -item.r * 1.3, 10, -item.r * 0.9);
+        ctx.stroke();
+      } else if (item.type === "water") {
         ctx.fillStyle = "#48cae4";
         ctx.beginPath();
         ctx.moveTo(0, -item.r);
