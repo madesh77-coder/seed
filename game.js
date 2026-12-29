@@ -8,6 +8,7 @@
   const scoreValue = document.getElementById("scoreValue");
   const seedCount = document.getElementById("seedCount");
   const carriedCount = document.getElementById("carriedCount");
+  const timerValue = document.getElementById("timerValue");
   const muteBtn = document.getElementById("muteBtn");
 
   const startScreen = document.getElementById("startScreen");
@@ -56,6 +57,7 @@
     seedsCollected: 0,
     carriedSeeds: 0,
     distance: 0,
+    timeLeft: 60,
     hydration: 100,
     scrollSpeed: 170,
     time: 0,
@@ -145,6 +147,7 @@
     state.seedsCollected = 0;
     state.carriedSeeds = 0;
     state.distance = 0;
+    state.timeLeft = 60;
     state.hydration = 100;
     state.scrollSpeed = 170;
     state.time = 0;
@@ -205,6 +208,7 @@
     scoreValue.textContent = Math.floor(state.score);
     seedCount.textContent = state.seedsCollected;
     carriedCount.textContent = state.carriedSeeds;
+    timerValue.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
   }
 
   function spawnCollectible() {
@@ -230,7 +234,7 @@
     });
   }
 
-  function endGame(won) {
+  function endGame(won, reason = "") {
     state.running = false;
     hud.classList.add("hidden");
     endScreen.classList.remove("hidden");
@@ -243,8 +247,11 @@
       setTimeout(() => playTone(659.25, 0.3, "triangle", 0.1), 120);
     } else {
       endBadge.textContent = "Journey Ended";
-      endTitle.textContent = "The Wind Carried You Away";
-      endMessage.textContent = "Keep your hydration up and dodge thorns to reach the meadow.";
+      endTitle.textContent = reason === "timeout" ? "Time's Up!" : "The Wind Carried You Away";
+      endMessage.textContent =
+        reason === "timeout"
+          ? "The timer ran out before you completed the journey."
+          : "Keep your hydration up and dodge thorns to reach the meadow.";
       playTone(220, 0.3, "sawtooth", 0.06);
     }
 
@@ -425,7 +432,8 @@
       }
     }
 
-    // Distance & hydration drain
+    // Distance, timer & hydration drain
+    state.timeLeft -= dt;
     state.distance += (state.scrollSpeed * dt) / 10;
     state.score += dt * 12;
     state.hydration -= 3.4 * dt;
@@ -520,10 +528,12 @@
 
     updateHud();
 
-    if (state.hydration <= 0) {
-      endGame(false);
-    } else if (state.distance >= GOAL_DISTANCE) {
+    if (state.distance >= GOAL_DISTANCE) {
       endGame(true);
+    } else if (state.timeLeft <= 0) {
+      endGame(false, "timeout");
+    } else if (state.hydration <= 0) {
+      endGame(false);
     }
   }
 
