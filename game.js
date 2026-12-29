@@ -248,9 +248,12 @@
     endScreen.classList.remove("hidden");
 
     if (won) {
-      endBadge.textContent = "Journey Complete";
-      endTitle.textContent = "You Reached the Meadow!";
-      endMessage.textContent = "Your seed landed in rich soil and began to sprout.";
+      endBadge.textContent = state.level === 1 ? "Level 1 Completed" : "Journey Complete";
+      endTitle.textContent = state.level === 1 ? "Level 1 Complete!" : "You Reached the Meadow!";
+      endMessage.textContent =
+        state.level === 1
+          ? "You planted all 3 required seeds in the fertile soil!"
+          : "Your seed landed in rich soil and began to sprout.";
       playTone(523.25, 0.25, "triangle", 0.1);
       setTimeout(() => playTone(659.25, 0.3, "triangle", 0.1), 120);
     } else {
@@ -717,13 +720,14 @@
   }
 
   function drawTutorialBanner() {
-    let tip = "Level 1 Training: Use WASD or Arrow Keys to fly";
+    const goal = 3;
+    let tip = `Level 1 Objective (${state.seedsCollected}/${goal} Planted): Use WASD or Arrow Keys to fly`;
     if (state.carriedSeeds > 0) {
-      tip = "Great! Now carry your seed to FERTILE SOIL on the right to plant it";
-    } else if (state.seedsCollected > 0 && state.seedsCollected < 3) {
-      tip = `Awesome! Plant ${3 - state.seedsCollected} more seed(s) — watch the WIND arrow`;
+      tip = `Objective (${state.seedsCollected}/${goal} Planted): Fly to FERTILE SOIL on the right to plant`;
+    } else if (state.seedsCollected > 0 && state.seedsCollected < goal) {
+      tip = `Objective (${state.seedsCollected}/${goal} Planted): Plant ${goal - state.seedsCollected} more seed(s) — watch the WIND arrow`;
     } else if (state.time > 4) {
-      tip = "Touch a green seed to collect & carry it";
+      tip = `Objective (${state.seedsCollected}/${goal} Planted): Touch a green seed to collect & carry it`;
     }
 
     ctx.save();
@@ -960,13 +964,14 @@
   }
 
   function drawTutorialBanner() {
-    let tip = "Level 1 Training: Use WASD or Arrow Keys to fly";
+    const goal = 3;
+    let tip = `Level 1 Objective (${state.seedsCollected}/${goal} Planted): Use WASD or Arrow Keys to fly`;
     if (state.carriedSeeds > 0) {
-      tip = "Great! Now carry your seed to FERTILE SOIL on the right to plant it";
-    } else if (state.seedsCollected > 0 && state.seedsCollected < 3) {
-      tip = `Awesome! Plant ${3 - state.seedsCollected} more seed(s) — watch the WIND arrow`;
+      tip = `Objective (${state.seedsCollected}/${goal} Planted): Fly to FERTILE SOIL on the right to plant`;
+    } else if (state.seedsCollected > 0 && state.seedsCollected < goal) {
+      tip = `Objective (${state.seedsCollected}/${goal} Planted): Plant ${goal - state.seedsCollected} more seed(s) — watch the WIND arrow`;
     } else if (state.time > 4) {
-      tip = "Touch a green seed to collect & carry it";
+      tip = `Objective (${state.seedsCollected}/${goal} Planted): Touch a green seed to collect & carry it`;
     }
 
     ctx.save();
