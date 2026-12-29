@@ -1,0 +1,536 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const hud = document.getElementById("hud");
+  const hydrationBar = document.getElementById("hydrationBar");
+  const progressBar = document.getElementById("progressBar");
+  const scoreValue = document.getElementById("scoreValue");
+  const muteBtn = document.getElementById("muteBtn");
+
+  const startScreen = document.getElementById("startScreen");
+  const endScreen = document.getElementById("endScreen");
+  const endBadge = document.getElementById("endBadge");
+  const endTitle = document.getElementById("endTitle");
+  const endMessage = document.getElementById("endMessage");
+  const finalScore = document.getElementById("finalScore");
+  const finalDistance = document.getElementById("finalDistance");
+
+  const startBtn = document.getElementById("startBtn");
+  const restartBtn = document.getElementById("restartBtn");
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const GOAL_DISTANCE = 1000;
+
+  let audioCtx = null;
+  let muted = false;
+
+  function playTone(freq, duration = 0.12, type = "sine", gainVal = 0.08) {
+    if (muted) return;
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      audioCtx = new AudioContextClass();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  const keys = new Set();
+  const pointer = { active: false, x: W * 0.25, y: H * 0.5 };
+
+  const state = {
+    running: false,
+    score: 0,
+    distance: 0,
+    hydration: 100,
+    scrollSpeed: 170,
+    time: 0,
+    seed: {
+      x: 180,
+      y: H * 0.45,
+      vx: 0,
+      vy: 0,
+      radius: 14,
+      angle: 0,
+      invuln: 0,
+    },
+    clouds: [],
+    particles: [],
+    collectibles: [],
+    hazards: [],
+    spawnTimer: 0,
+    hazardTimer: 0,
+  };
+
+  function initAmbient() {
+    state.clouds = Array.from({ length: 7 }, (_, i) => ({
+      x: (W / 7) * i + Math.random() * 60,
+      y: 45 + Math.random() * 140,
+      scale: 0.7 + Math.random() * 0.7,
+      speed: 18 + Math.random() * 18,
+    }));
+
+    state.particles = Array.from({ length: 28 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 1.5 + Math.random() * 2.5,
+      speedX: 25 + Math.random() * 35,
+      speedY: -8 + Math.random() * 16,
+      alpha: 0.25 + Math.random() * 0.45,
+    }));
+  }
+
+  function resetGame() {
+    state.running = true;
+    state.score = 0;
+    state.distance = 0;
+    state.hydration = 100;
+    state.scrollSpeed = 170;
+    state.time = 0;
+    state.seed = {
+      x: 180,
+      y: H * 0.45,
+      vx: 0,
+      vy: 0,
+      radius: 14,
+      angle: 0,
+      invuln: 0,
+    };
+    state.collectibles = [];
+    state.hazards = [];
+    state.spawnTimer = 0.4;
+    state.hazardTimer = 1.2;
+    updateHud();
+  }
+
+  function updateHud() {
+    hydrationBar.style.width = `${Math.max(0, Math.min(100, state.hydration))}%`;
+    const pct = Math.min(100, (state.distance / GOAL_DISTANCE) * 100);
+    progressBar.style.width = `${pct}%`;
+    scoreValue.textContent = Math.floor(state.score);
+  }
+
+  function spawnCollectible() {
+    const isWater = Math.random() < 0.55;
+    state.collectibles.push({
+      x: W + 30,
+      y: 70 + Math.random() * (H - 170),
+      r: isWater ? 11 : 12,
+      type: isWater ? "water" : "sun",
+      bobOffset: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function spawnHazard() {
+    const isGust = Math.random() < 0.4;
+    state.hazards.push({
+      x: W + 40,
+      y: 75 + Math.random() * (H - 175),
+      r: isGust ? 22 : 16,
+      type: isGust ? "gust" : "thorn",
+      spin: 0,
+    });
+  }
+
+  function endGame(won) {
+    state.running = false;
+    hud.classList.add("hidden");
+    endScreen.classList.remove("hidden");
+
+    if (won) {
+      endBadge.textContent = "Journey Complete";
+      endTitle.textContent = "You Reached the Meadow!";
+      endMessage.textContent = "Your seed landed in rich soil and began to sprout.";
+      playTone(523.25, 0.25, "triangle", 0.1);
+      setTimeout(() => playTone(659.25, 0.3, "triangle", 0.1), 120);
+    } else {
+      endBadge.textContent = "Journey Ended";
+      endTitle.textContent = "The Wind Carried You Away";
+      endMessage.textContent = "Keep your hydration up and dodge thorns to reach the meadow.";
+      playTone(220, 0.3, "sawtooth", 0.06);
+    }
+
+    finalScore.textContent = Math.floor(state.score);
+    finalDistance.textContent = `${Math.min(GOAL_DISTANCE, Math.floor(state.distance))}m`;
+  }
+
+  function update(dt) {
+    state.time += dt;
+
+    // Ambient clouds & pollen
+    for (const c of state.clouds) {
+      c.x -= c.speed * dt;
+      if (c.x < -140) {
+        c.x = W + 120;
+        c.y = 45 + Math.random() * 140;
+      }
+    }
+
+    for (const p of state.particles) {
+      p.x -= p.speedX * dt;
+      p.y += p.speedY * dt;
+      if (p.x < -10) p.x = W + 10;
+      if (p.y < -10) p.y = H + 10;
+      if (p.y > H + 10) p.y = -10;
+    }
+
+    if (!state.running) return;
+
+    const seed = state.seed;
+    if (seed.invuln > 0) seed.invuln -= dt;
+
+    // Controls
+    const lifting =
+      keys.has("ArrowUp") ||
+      keys.has("KeyW") ||
+      keys.has("Space") ||
+      pointer.active;
+
+    let moveX = 0;
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) moveX -= 1;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) moveX += 1;
+
+    if (pointer.active) {
+      const dx = pointer.x - seed.x;
+      if (Math.abs(dx) > 12) moveX = Math.sign(dx) * 0.85;
+    }
+
+    const gravity = 280;
+    const liftForce = -560;
+    seed.vy += (lifting ? liftForce + gravity : gravity) * dt;
+    seed.vy *= 0.96;
+    seed.vy = Math.max(-260, Math.min(260, seed.vy));
+
+    seed.vx += moveX * 620 * dt;
+    seed.vx *= 0.88;
+    seed.vx = Math.max(-220, Math.min(220, seed.vx));
+
+    seed.x += seed.vx * dt;
+    seed.y += seed.vy * dt;
+    seed.angle = seed.vy * 0.0018 + Math.sin(state.time * 4) * 0.08;
+
+    // Keep seed inside sky bounds
+    seed.x = Math.max(36, Math.min(W - 36, seed.x));
+    if (seed.y < 32) {
+      seed.y = 32;
+      seed.vy = 0;
+    }
+    if (seed.y > H - 56) {
+      seed.y = H - 56;
+      seed.vy = -60;
+      state.hydration -= 14 * dt;
+    }
+
+    // Distance & hydration drain
+    state.distance += (state.scrollSpeed * dt) / 10;
+    state.score += dt * 12;
+    state.hydration -= 3.4 * dt;
+    state.scrollSpeed = 170 + Math.min(90, state.distance * 0.08);
+
+    // Spawn items
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnCollectible();
+      state.spawnTimer = 0.75 + Math.random() * 0.7;
+    }
+
+    state.hazardTimer -= dt;
+    if (state.hazardTimer <= 0) {
+      spawnHazard();
+      state.hazardTimer = 1.15 + Math.random() * 1.1;
+    }
+
+    // Update collectibles
+    for (let i = state.collectibles.length - 1; i >= 0; i--) {
+      const item = state.collectibles[i];
+      item.x -= state.scrollSpeed * dt;
+      item.y += Math.sin(state.time * 3 + item.bobOffset) * 18 * dt;
+
+      const dist = Math.hypot(seed.x - item.x, seed.y - item.y);
+      if (dist < seed.radius + item.r) {
+        if (item.type === "water") {
+          state.hydration = Math.min(100, state.hydration + 18);
+          state.score += 25;
+          playTone(587.33, 0.1, "sine", 0.08);
+        } else {
+          state.score += 50;
+          playTone(783.99, 0.12, "triangle", 0.08);
+        }
+        state.collectibles.splice(i, 1);
+        continue;
+      }
+
+      if (item.x < -40) state.collectibles.splice(i, 1);
+    }
+
+    // Update hazards
+    for (let i = state.hazards.length - 1; i >= 0; i--) {
+      const hz = state.hazards[i];
+      hz.x -= (state.scrollSpeed + (hz.type === "gust" ? 55 : 0)) * dt;
+      hz.spin += dt * 3;
+
+      const dist = Math.hypot(seed.x - hz.x, seed.y - hz.y);
+      if (dist < seed.radius + hz.r - 3 && seed.invuln <= 0) {
+        state.hydration -= hz.type === "thorn" ? 24 : 15;
+        seed.invuln = 0.8;
+        seed.vy = -120;
+        playTone(170, 0.18, "sawtooth", 0.07);
+        state.hazards.splice(i, 1);
+        continue;
+      }
+
+      if (hz.x < -50) state.hazards.splice(i, 1);
+    }
+
+    updateHud();
+
+    if (state.hydration <= 0) {
+      endGame(false);
+    } else if (state.distance >= GOAL_DISTANCE) {
+      endGame(true);
+    }
+  }
+
+  function drawBackground() {
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#6ec6e8");
+    sky.addColorStop(0.65, "#bfe9db");
+    sky.addColorStop(1, "#e8f5c8");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Warm sun
+    const sunGrad = ctx.createRadialGradient(W - 120, 90, 10, W - 120, 90, 90);
+    sunGrad.addColorStop(0, "rgba(255, 244, 179, 0.95)");
+    sunGrad.addColorStop(1, "rgba(255, 244, 179, 0)");
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(W - 120, 90, 90, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clouds
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+    for (const c of state.clouds) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(c.scale, c.scale);
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.arc(22, -6, 26, 0, Math.PI * 2);
+      ctx.arc(46, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Distant hills (parallax)
+    drawHills(0.25, "#74a87d", H - 135, 36);
+    drawHills(0.5, "#4c8c5a", H - 85, 28);
+
+    // Foreground meadow strip
+    ctx.fillStyle = "#2d6a4f";
+    ctx.fillRect(0, H - 42, W, 42);
+
+    // Floating pollen
+    for (const p of state.particles) {
+      ctx.fillStyle = `rgba(255, 250, 210, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawHills(speedFactor, color, baseY, amp) {
+    const offset = (state.time * state.scrollSpeed * speedFactor) % W;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 24) {
+      const worldX = x + offset;
+      const y = baseY + Math.sin(worldX * 0.008) * amp + Math.cos(worldX * 0.015) * (amp * 0.45);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawSeed() {
+    const s = state.seed;
+    if (s.invuln > 0 && Math.floor(state.time * 16) % 2 === 0) return;
+
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.angle);
+
+    // Dandelion pappus (parachute)
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.lineWidth = 1.6;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, -4);
+      ctx.lineTo(i * 6, -20);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, -20, 11, Math.PI, 0);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+    ctx.stroke();
+
+    // Seed body
+    ctx.fillStyle = "#6b4423";
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 6, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tiny green sprout tip
+    ctx.fillStyle = "#95d5b2";
+    ctx.beginPath();
+    ctx.arc(0, -3, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawEntities() {
+    for (const item of state.collectibles) {
+      ctx.save();
+      ctx.translate(item.x, item.y);
+      if (item.type === "water") {
+        ctx.fillStyle = "#48cae4";
+        ctx.beginPath();
+        ctx.moveTo(0, -item.r);
+        ctx.quadraticCurveTo(item.r, 2, 0, item.r);
+        ctx.quadraticCurveTo(-item.r, 2, 0, -item.r);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.beginPath();
+        ctx.arc(-3, 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(0, 0, item.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 209, 102, 0.5)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    for (const hz of state.hazards) {
+      ctx.save();
+      ctx.translate(hz.x, hz.y);
+      if (hz.type === "thorn") {
+        ctx.rotate(hz.spin);
+        ctx.fillStyle = "#5c2b29";
+        for (let i = 0; i < 6; i++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, -hz.r);
+          ctx.lineTo(5, -4);
+          ctx.lineTo(-5, -4);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = "rgba(230, 244, 241, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, hz.r * 0.75, 0.2, Math.PI * 1.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-6, 4, hz.r * 0.45, 0, Math.PI * 1.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    drawBackground();
+    drawEntities();
+    if (state.running) drawSeed();
+
+    requestAnimationFrame(loop);
+  }
+
+  // Input listeners
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+    keys.add(e.code);
+  });
+
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+  function updatePointer(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    pointer.x = ((clientX - rect.left) / rect.width) * W;
+    pointer.y = ((clientY - rect.top) / rect.height) * H;
+  }
+
+  canvas.addEventListener("mousedown", (e) => {
+    pointer.active = true;
+    updatePointer(e);
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (pointer.active) updatePointer(e);
+  });
+  window.addEventListener("mouseup", () => {
+    pointer.active = false;
+  });
+
+  canvas.addEventListener("touchstart", (e) => {
+    pointer.active = true;
+    updatePointer(e);
+  }, { passive: true });
+  canvas.addEventListener("touchmove", (e) => {
+    if (pointer.active) updatePointer(e);
+  }, { passive: true });
+  window.addEventListener("touchend", () => {
+    pointer.active = false;
+  });
+
+  startBtn.addEventListener("click", () => {
+    startScreen.classList.add("hidden");
+    hud.classList.remove("hidden");
+    resetGame();
+  });
+
+  restartBtn.addEventListener("click", () => {
+    endScreen.classList.add("hidden");
+    hud.classList.remove("hidden");
+    resetGame();
+  });
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+  });
+
+  initAmbient();
+  requestAnimationFrame(loop);
+})();
