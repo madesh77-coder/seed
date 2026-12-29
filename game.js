@@ -404,24 +404,25 @@
       moveY *= inv;
     }
 
-    const accel = 950;
-    const maxSpeed = 240;
+    const accel = state.level === 2 ? 1150 : 950;
+    const maxSpeed = state.level === 2 ? 270 : 240;
     const damping = Math.pow(0.08, dt);
 
     // Update wind system (stronger & faster shifts in Level 2)
     state.wind.timer -= dt;
     if (state.wind.timer <= 0) {
       state.wind.targetAngle = Math.random() * Math.PI * 2;
-      const minStr = state.level === 2 ? 75 : 35;
-      const rangeStr = state.level === 2 ? 65 : 40;
+      const minStr = state.level === 2 ? 95 : 35;
+      const rangeStr = state.level === 2 ? 80 : 40;
       state.wind.targetStrength = minStr + Math.random() * rangeStr;
-      state.wind.timer = state.level === 2 ? 2.5 + Math.random() * 1.5 : 4 + Math.random() * 3;
+      state.wind.timer = state.level === 2 ? 2.0 + Math.random() * 1.2 : 4 + Math.random() * 3;
     }
-    state.wind.angle += (state.wind.targetAngle - state.wind.angle) * Math.min(1, dt * 1.5);
-    state.wind.strength += (state.wind.targetStrength - state.wind.strength) * Math.min(1, dt * 1.5);
+    state.wind.angle += (state.wind.targetAngle - state.wind.angle) * Math.min(1, dt * (state.level === 2 ? 2.2 : 1.5));
+    state.wind.strength += (state.wind.targetStrength - state.wind.strength) * Math.min(1, dt * (state.level === 2 ? 2.2 : 1.5));
 
-    const windForceX = Math.cos(state.wind.angle) * state.wind.strength;
-    const windForceY = Math.sin(state.wind.angle) * state.wind.strength;
+    const carryWindMult = 1 + state.carriedSeeds * 0.12;
+    const windForceX = Math.cos(state.wind.angle) * state.wind.strength * carryWindMult;
+    const windForceY = Math.sin(state.wind.angle) * state.wind.strength * carryWindMult;
 
     seed.vx = (seed.vx + (moveX * accel + windForceX * 2.2) * dt) * damping;
     seed.vy = (seed.vy + (moveY * accel + windForceY * 2.2) * dt) * damping;
