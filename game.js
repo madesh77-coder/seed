@@ -30,24 +30,60 @@
 
   let audioCtx = null;
   let muted = false;
+  let natureGain = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function startNatureSound() {
+    const ctxAudio = ensureAudio();
+    if (!ctxAudio || natureGain) return;
+
+    const bufferSize = ctxAudio.sampleRate * 2;
+    const buffer = ctxAudio.createBuffer(1, bufferSize, ctxAudio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    const noise = ctxAudio.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = ctxAudio.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 340;
+
+    natureGain = ctxAudio.createGain();
+    natureGain.gain.value = muted ? 0 : 0.035;
+
+    noise.connect(filter);
+    filter.connect(natureGain);
+    natureGain.connect(ctxAudio.destination);
+    noise.start();
+  }
 
   function playTone(freq, duration = 0.12, type = "sine", gainVal = 0.08) {
     if (muted) return;
-    if (!audioCtx) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      audioCtx = new AudioContextClass();
-    }
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    const ctxAudio = ensureAudio();
+    if (!ctxAudio) return;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.frequency.setValueAtTime(freq, ctxAudio.currentTime);
+    gain.gain.setValueAtTime(gainVal, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(ctxAudio.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + duration);
+    osc.stop(ctxAudio.currentTime + duration);
   }
 
   const keys = new Set();
@@ -802,6 +838,24 @@
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Animated wind streaks flowing in current wind direction
+    if (state.running) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      const wx = Math.cos(state.wind.angle);
+      const wy = Math.sin(state.wind.angle);
+      for (let i = 0; i < 8; i++) {
+        const sx = ((i * 137 + state.time * state.wind.strength * 1.4 * wx) % W + W) % W;
+        const sy = ((i * 73 + state.time * state.wind.strength * 1.4 * wy) % (H - 80) + (H - 80)) % (H - 80);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + wx * 26, sy + wy * 26);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   function drawTree(x, groundY, scale) {
@@ -1144,6 +1198,7 @@
   startBtn.addEventListener("click", () => {
     startScreen.classList.add("hidden");
     hud.classList.remove("hidden");
+    startNatureSound();
     resetGame();
   });
 
@@ -1161,6 +1216,9 @@
   muteBtn.addEventListener("click", () => {
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
+    if (natureGain && audioCtx) {
+      natureGain.gain.setValueAtTime(muted ? 0 : 0.035, audioCtx.currentTime);
+    }
   });
 
   initAmbient();
