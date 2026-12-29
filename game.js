@@ -7,6 +7,7 @@
   const progressBar = document.getElementById("progressBar");
   const scoreValue = document.getElementById("scoreValue");
   const seedCount = document.getElementById("seedCount");
+  const carriedCount = document.getElementById("carriedCount");
   const muteBtn = document.getElementById("muteBtn");
 
   const startScreen = document.getElementById("startScreen");
@@ -53,6 +54,7 @@
     running: false,
     score: 0,
     seedsCollected: 0,
+    carriedSeeds: 0,
     distance: 0,
     hydration: 100,
     scrollSpeed: 170,
@@ -119,6 +121,7 @@
     state.running = true;
     state.score = 0;
     state.seedsCollected = 0;
+    state.carriedSeeds = 0;
     state.distance = 0;
     state.hydration = 100;
     state.scrollSpeed = 170;
@@ -142,6 +145,17 @@
     state.hazards = [];
     state.spawnTimer = 0.4;
     state.hazardTimer = 1.2;
+    // Fertile location deposit zone (right side of meadow)
+    const fertileX = W - 95;
+    const fertileY = H - 58;
+    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 48) {
+      state.seedsCollected += state.carriedSeeds;
+      state.score += state.carriedSeeds * 60;
+      state.carriedSeeds = 0;
+      playTone(523.25, 0.14, "triangle", 0.1);
+      setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
+    }
+
     updateHud();
   }
 
@@ -151,6 +165,7 @@
     progressBar.style.width = `${pct}%`;
     scoreValue.textContent = Math.floor(state.score);
     seedCount.textContent = state.seedsCollected;
+    carriedCount.textContent = state.carriedSeeds;
   }
 
   function spawnCollectible() {
@@ -343,8 +358,8 @@
       const dist = Math.hypot(seed.x - item.x, seed.y - item.y);
       if (dist < seed.radius + item.r) {
         if (item.type === "seed") {
-          state.seedsCollected += 1;
-          state.score += 40;
+          state.carriedSeeds += 1;
+          state.score += 20;
           playTone(659.25, 0.12, "triangle", 0.09);
         } else if (item.type === "water") {
           state.hydration = Math.min(100, state.hydration + 18);
@@ -378,6 +393,17 @@
       }
 
       if (hz.x < -50) state.hazards.splice(i, 1);
+    }
+
+    // Fertile location deposit zone (right side of meadow)
+    const fertileX = W - 95;
+    const fertileY = H - 58;
+    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 48) {
+      state.seedsCollected += state.carriedSeeds;
+      state.score += state.carriedSeeds * 60;
+      state.carriedSeeds = 0;
+      playTone(523.25, 0.14, "triangle", 0.1);
+      setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
     }
 
     updateHud();
@@ -477,6 +503,23 @@
       ctx.fill();
     }
 
+    // Fertile planting location (glowing rich soil patch)
+    const fertileX = W - 95;
+    const fertileY = H - 52;
+    const glow = 0.25 + Math.sin(state.time * 4) * 0.1;
+    ctx.fillStyle = `rgba(149, 213, 178, ${glow})`;
+    ctx.beginPath();
+    ctx.ellipse(fertileX, fertileY - 4, 48, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#3b2314";
+    ctx.beginPath();
+    ctx.ellipse(fertileX, fertileY, 40, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f3f7ec";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FERTILE SOIL", fertileX, fertileY - 18);
+
     // Floating pollen
     for (const p of state.particles) {
       ctx.fillStyle = `rgba(255, 250, 210, ${p.alpha})`;
@@ -561,6 +604,25 @@
     ctx.fill();
 
     ctx.restore();
+
+    // Draw carried seeds trailing gently behind the player
+    for (let i = 0; i < state.carriedSeeds; i++) {
+      const offsetX = -18 - i * 13;
+      const offsetY = 10 + Math.sin(state.time * 5 + i * 1.1) * 4;
+      ctx.save();
+      ctx.translate(s.x + offsetX, s.y + offsetY);
+      ctx.fillStyle = "#8bc34a";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5, 8, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f1faee";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(4, -11);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawEntities() {
