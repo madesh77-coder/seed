@@ -189,46 +189,60 @@
     const seed = state.seed;
     if (seed.invuln > 0) seed.invuln -= dt;
 
-    // Controls
-    const lifting =
-      keys.has("ArrowUp") ||
-      keys.has("KeyW") ||
-      keys.has("Space") ||
-      pointer.active;
-
+    // Controls (Arrow keys + WASD + Space)
     let moveX = 0;
+    let moveY = 0;
     if (keys.has("ArrowLeft") || keys.has("KeyA")) moveX -= 1;
     if (keys.has("ArrowRight") || keys.has("KeyD")) moveX += 1;
+    if (keys.has("ArrowUp") || keys.has("KeyW") || keys.has("Space")) moveY -= 1;
+    if (keys.has("ArrowDown") || keys.has("KeyS")) moveY += 1;
 
     if (pointer.active) {
       const dx = pointer.x - seed.x;
+      const dy = pointer.y - seed.y;
       if (Math.abs(dx) > 12) moveX = Math.sign(dx) * 0.85;
+      if (Math.abs(dy) > 12) moveY = Math.sign(dy) * 0.85;
     }
 
-    const gravity = 280;
-    const liftForce = -560;
-    seed.vy += (lifting ? liftForce + gravity : gravity) * dt;
-    seed.vy *= 0.96;
-    seed.vy = Math.max(-260, Math.min(260, seed.vy));
+    // Normalize diagonal movement for consistent speed
+    if (moveX !== 0 && moveY !== 0) {
+      const inv = 1 / Math.SQRT2;
+      moveX *= inv;
+      moveY *= inv;
+    }
 
-    seed.vx += moveX * 620 * dt;
-    seed.vx *= 0.88;
-    seed.vx = Math.max(-220, Math.min(220, seed.vx));
+    const accel = 950;
+    const maxSpeed = 240;
+    const damping = Math.pow(0.08, dt);
+
+    seed.vx = (seed.vx + moveX * accel * dt) * damping;
+    seed.vy = (seed.vy + moveY * accel * dt) * damping;
+
+    seed.vx = Math.max(-maxSpeed, Math.min(maxSpeed, seed.vx));
+    seed.vy = Math.max(-maxSpeed, Math.min(maxSpeed, seed.vy));
 
     seed.x += seed.vx * dt;
-    seed.y += seed.vy * dt;
-    seed.angle = seed.vy * 0.0018 + Math.sin(state.time * 4) * 0.08;
+    seed.y += (seed.vy + Math.sin(state.time * 2.5) * 10) * dt;
+    seed.angle = seed.vx * 0.0016 + Math.sin(state.time * 4) * 0.06;
 
-    // Keep seed inside sky bounds
-    seed.x = Math.max(36, Math.min(W - 36, seed.x));
-    if (seed.y < 32) {
-      seed.y = 32;
-      seed.vy = 0;
+    // Keep seed strictly inside the game screen
+    const minX = 28;
+    const maxX = W - 28;
+    const minY = 34;
+    const maxY = H - 52;
+    if (seed.x < minX) {
+      seed.x = minX;
+      seed.vx = 0;
+    } else if (seed.x > maxX) {
+      seed.x = maxX;
+      seed.vx = 0;
     }
-    if (seed.y > H - 56) {
-      seed.y = H - 56;
-      seed.vy = -60;
-      state.hydration -= 14 * dt;
+    if (seed.y < minY) {
+      seed.y = minY;
+      seed.vy = 0;
+    } else if (seed.y > maxY) {
+      seed.y = maxY;
+      seed.vy = 0;
     }
 
     // Distance & hydration drain
