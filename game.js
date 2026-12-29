@@ -76,6 +76,10 @@
     trees: [],
     platforms: [],
     rocks: [],
+    hills: [],
+    gaps: [],
+    obstacles: [],
+    fertileZones: [],
     collectibles: [],
     hazards: [],
     spawnTimer: 0,
@@ -142,16 +146,16 @@
     ];
   }
 
-  function resetGame() {
+  function setupLevel(level) {
+    state.level = level;
     state.running = true;
-    state.level = 1;
-    state.score = 0;
+    state.score = level === 1 ? 0 : state.score;
     state.seedsCollected = 0;
     state.carriedSeeds = 0;
     state.distance = 0;
-    state.timeLeft = 90;
+    state.timeLeft = level === 1 ? 90 : 60;
     state.hydration = 100;
-    state.scrollSpeed = 170;
+    state.scrollSpeed = level === 1 ? 170 : 210;
     state.time = 0;
     state.seed = {
       x: 180,
@@ -159,6 +163,84 @@
       vx: 0,
       vy: 0,
       radius: 14,
+      angle: 0,
+      invuln: 0,
+    };
+
+    if (level === 1) {
+      state.platforms = [
+        { x: 190, y: 365, w: 140, h: 18 },
+        { x: 430, y: 295, w: 150, h: 18 },
+        { x: 680, y: 345, w: 145, h: 18 },
+      ];
+      state.rocks = [
+        { x: 260, y: H - 56, rx: 28, ry: 20 },
+        { x: 520, y: H - 56, rx: 34, ry: 24 },
+        { x: 790, y: H - 56, rx: 26, ry: 18 },
+      ];
+      state.hills = [
+        { x: 140, y: H - 52, rx: 68, ry: 34 },
+        { x: 640, y: H - 52, rx: 76, ry: 38 },
+      ];
+      state.gaps = [
+        { x: 355, w: 68 },
+        { x: 695, w: 64 },
+      ];
+      state.obstacles = [
+        { x: 405, y: H - 110, w: 26, h: 58 },
+        { x: 585, y: 175, w: 28, h: 72 },
+      ];
+      state.fertileZones = [{ x: W - 95, y: H - 52 }];
+      state.wind = { angle: 0, strength: 25, targetAngle: 0, targetStrength: 25, timer: 6 };
+    } else {
+      state.platforms = [
+        { x: 150, y: 340, w: 120, h: 18 },
+        { x: 380, y: 250, w: 125, h: 18 },
+        { x: 620, y: 310, w: 120, h: 18 },
+        { x: 770, y: 210, w: 110, h: 18 },
+      ];
+      state.rocks = [
+        { x: 220, y: H - 56, rx: 30, ry: 22 },
+        { x: 480, y: H - 56, rx: 36, ry: 26 },
+        { x: 740, y: H - 56, rx: 32, ry: 22 },
+      ];
+      state.hills = [
+        { x: 110, y: H - 52, rx: 65, ry: 36 },
+        { x: 560, y: H - 52, rx: 80, ry: 42 },
+      ];
+      state.gaps = [
+        { x: 300, w: 85 },
+        { x: 635, w: 80 },
+      ];
+      state.obstacles = [
+        { x: 295, y: 150, w: 28, h: 90 },
+        { x: 465, y: H - 125, w: 28, h: 73 },
+        { x: 560, y: 130, w: 28, h: 85 },
+        { x: 720, y: H - 115, w: 26, h: 63 },
+      ];
+      state.fertileZones = [
+        { x: 420, y: H - 52 },
+        { x: W - 95, y: H - 52 },
+      ];
+      state.wind = { angle: Math.PI * 0.85, strength: 85, targetAngle: Math.PI * 0.85, targetStrength: 85, timer: 3 };
+    }
+
+    state.collectibles = [
+      { x: 210, y: 305, r: 12, type: "seed", bobOffset: 0.4 },
+      { x: 440, y: 215, r: 12, type: "seed", bobOffset: 1.5 },
+      { x: 680, y: 275, r: 12, type: "seed", bobOffset: 2.6 },
+      { x: 340, y: 125, r: 12, type: "seed", bobOffset: 3.4 },
+      { x: 820, y: 175, r: 12, type: "seed", bobOffset: 4.2 },
+    ];
+    state.hazards = [];
+    state.spawnTimer = 0.4;
+    state.hazardTimer = 1.2;
+    updateHud();
+  }
+
+  function resetGame() {
+    setupLevel(1);
+  }
       angle: 0,
       invuln: 0,
     };
@@ -178,24 +260,25 @@
       targetStrength: 25,
       timer: 6,
     };
-    // Fertile location deposit zone (right side of meadow)
-    const fertileX = W - 95;
-    const fertileY = H - 58;
-    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 52) {
-      const plantedNow = state.carriedSeeds;
-      const bonus = plantedNow * 60;
-      state.seedsCollected += plantedNow;
-      state.score += bonus;
-      state.carriedSeeds = 0;
-      state.popups = state.popups || [];
-      state.popups.push({
-        x: fertileX,
-        y: fertileY - 34,
-        text: `+${bonus} Planted!`,
-        life: 1.2,
-      });
-      playTone(523.25, 0.14, "triangle", 0.1);
-      setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
+    // Fertile location deposit zones
+    const zones = state.fertileZones.length ? state.fertileZones : [{ x: W - 95, y: H - 52 }];
+    for (const zone of zones) {
+      if (state.carriedSeeds > 0 && Math.hypot(seed.x - zone.x, seed.y - (zone.y - 6)) < 52) {
+        const plantedNow = state.carriedSeeds;
+        const bonus = plantedNow * 60;
+        state.seedsCollected += plantedNow;
+        state.score += bonus;
+        state.carriedSeeds = 0;
+        state.popups = state.popups || [];
+        state.popups.push({
+          x: zone.x,
+          y: zone.y - 40,
+          text: `+${bonus} Planted!`,
+          life: 1.2,
+        });
+        playTone(523.25, 0.14, "triangle", 0.1);
+        setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
+      }
     }
 
     if (state.popups) {
@@ -248,15 +331,19 @@
     endScreen.classList.remove("hidden");
 
     if (won) {
-      endBadge.textContent = state.level === 1 ? "Level 1 Completed" : "Journey Complete";
-      endTitle.textContent = state.level === 1 ? "Level 1 Complete!" : "You Reached the Meadow!";
-      endMessage.textContent =
-        state.level === 1
-          ? "You planted all 3 required seeds in the fertile soil!"
-          : "Your seed landed in rich soil and began to sprout.";
+      const nextIsLvl2 = state.level === 1;
+      endBadge.textContent = nextIsLvl2 ? "Level 1 Completed" : "Level 2 Completed";
+      endTitle.textContent = nextIsLvl2 ? "Level 1 Complete!" : "You Mastered the Valley!";
+      endMessage.textContent = nextIsLvl2
+        ? "You planted all 3 required seeds! Ready for stronger winds in Level 2?"
+        : "You planted 5 seeds through the storm and reached the meadow!";
+      restartBtn.textContent = nextIsLvl2 ? "Next: Level 2" : "Play Again";
+      restartBtn.dataset.nextLevel = nextIsLvl2 ? "2" : "1";
       playTone(523.25, 0.25, "triangle", 0.1);
       setTimeout(() => playTone(659.25, 0.3, "triangle", 0.1), 120);
     } else {
+      restartBtn.textContent = "Play Again";
+      restartBtn.dataset.nextLevel = String(state.level);
       endBadge.textContent = "Journey Ended";
       endTitle.textContent = reason === "timeout" ? "Time's Up!" : "The Wind Carried You Away";
       endMessage.textContent =
@@ -321,12 +408,14 @@
     const maxSpeed = 240;
     const damping = Math.pow(0.08, dt);
 
-    // Update wind system
+    // Update wind system (stronger & faster shifts in Level 2)
     state.wind.timer -= dt;
     if (state.wind.timer <= 0) {
       state.wind.targetAngle = Math.random() * Math.PI * 2;
-      state.wind.targetStrength = 45 + Math.random() * 65;
-      state.wind.timer = 4 + Math.random() * 3;
+      const minStr = state.level === 2 ? 75 : 35;
+      const rangeStr = state.level === 2 ? 65 : 40;
+      state.wind.targetStrength = minStr + Math.random() * rangeStr;
+      state.wind.timer = state.level === 2 ? 2.5 + Math.random() * 1.5 : 4 + Math.random() * 3;
     }
     state.wind.angle += (state.wind.targetAngle - state.wind.angle) * Math.min(1, dt * 1.5);
     state.wind.strength += (state.wind.targetStrength - state.wind.strength) * Math.min(1, dt * 1.5);
@@ -509,24 +598,25 @@
       if (hz.x < -50) state.hazards.splice(i, 1);
     }
 
-    // Fertile location deposit zone (right side of meadow)
-    const fertileX = W - 95;
-    const fertileY = H - 58;
-    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 52) {
-      const plantedNow = state.carriedSeeds;
-      const bonus = plantedNow * 60;
-      state.seedsCollected += plantedNow;
-      state.score += bonus;
-      state.carriedSeeds = 0;
-      state.popups = state.popups || [];
-      state.popups.push({
-        x: fertileX,
-        y: fertileY - 34,
-        text: `+${bonus} Planted!`,
-        life: 1.2,
-      });
-      playTone(523.25, 0.14, "triangle", 0.1);
-      setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
+    // Fertile location deposit zones
+    const zones = state.fertileZones.length ? state.fertileZones : [{ x: W - 95, y: H - 52 }];
+    for (const zone of zones) {
+      if (state.carriedSeeds > 0 && Math.hypot(seed.x - zone.x, seed.y - (zone.y - 6)) < 52) {
+        const plantedNow = state.carriedSeeds;
+        const bonus = plantedNow * 60;
+        state.seedsCollected += plantedNow;
+        state.score += bonus;
+        state.carriedSeeds = 0;
+        state.popups = state.popups || [];
+        state.popups.push({
+          x: zone.x,
+          y: zone.y - 40,
+          text: `+${bonus} Planted!`,
+          life: 1.2,
+        });
+        playTone(523.25, 0.14, "triangle", 0.1);
+        setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
+      }
     }
 
     if (state.popups) {
@@ -540,6 +630,8 @@
     updateHud();
 
     if (state.level === 1 && state.seedsCollected >= 3) {
+      endGame(true);
+    } else if (state.level === 2 && state.seedsCollected >= 5) {
       endGame(true);
     } else if (state.distance >= GOAL_DISTANCE) {
       endGame(true);
@@ -668,22 +760,23 @@
       ctx.fill();
     }
 
-    // Fertile planting location (glowing rich soil patch)
-    const fertileX = W - 95;
-    const fertileY = H - 52;
+    // Fertile planting locations (glowing rich soil patches)
+    const zones = state.fertileZones.length ? state.fertileZones : [{ x: W - 95, y: H - 52 }];
     const glow = 0.25 + Math.sin(state.time * 4) * 0.1;
-    ctx.fillStyle = `rgba(149, 213, 178, ${glow})`;
-    ctx.beginPath();
-    ctx.ellipse(fertileX, fertileY - 4, 48, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#3b2314";
-    ctx.beginPath();
-    ctx.ellipse(fertileX, fertileY, 40, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#f3f7ec";
-    ctx.font = "bold 11px Segoe UI, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("FERTILE SOIL", fertileX, fertileY - 18);
+    for (const zone of zones) {
+      ctx.fillStyle = `rgba(149, 213, 178, ${glow})`;
+      ctx.beginPath();
+      ctx.ellipse(zone.x, zone.y - 4, 48, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#3b2314";
+      ctx.beginPath();
+      ctx.ellipse(zone.x, zone.y, 40, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f3f7ec";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("FERTILE SOIL", zone.x, zone.y - 18);
+    }
 
     // Floating pollen
     for (const p of state.particles) {
@@ -1040,7 +1133,8 @@
   restartBtn.addEventListener("click", () => {
     endScreen.classList.add("hidden");
     hud.classList.remove("hidden");
-    resetGame();
+    const nextLvl = Number(restartBtn.dataset.nextLevel || "1");
+    setupLevel(nextLvl);
   });
 
   muteBtn.addEventListener("click", () => {
