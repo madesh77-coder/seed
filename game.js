@@ -122,6 +122,21 @@
       { x: 520, y: H - 56, rx: 34, ry: 24 },
       { x: 790, y: H - 56, rx: 26, ry: 18 },
     ];
+
+    state.hills = [
+      { x: 140, y: H - 52, rx: 68, ry: 34 },
+      { x: 640, y: H - 52, rx: 76, ry: 38 },
+    ];
+
+    state.gaps = [
+      { x: 355, w: 68 },
+      { x: 695, w: 64 },
+    ];
+
+    state.obstacles = [
+      { x: 405, y: H - 110, w: 26, h: 58 },
+      { x: 585, y: 175, w: 28, h: 72 },
+    ];
   }
 
   function resetGame() {
@@ -350,6 +365,49 @@
       }
     }
 
+    // Hill collision boundaries (prevent passing through raised terrain)
+    for (const hill of state.hills) {
+      const hillRadius = (hill.rx + hill.ry) * 0.48;
+      const dx = seed.x - hill.x;
+      const dy = seed.y - hill.y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      const minDist = seed.radius + hillRadius;
+      if (dist < minDist) {
+        const overlap = minDist - dist;
+        seed.x += (dx / dist) * overlap;
+        seed.y += (dy / dist) * overlap;
+        seed.vx *= 0.7;
+        seed.vy = Math.min(seed.vy, 0);
+      }
+    }
+
+    // Terrain obstacle collision boundaries (AABB vs circle)
+    for (const obs of state.obstacles) {
+      const closestX = Math.max(obs.x, Math.min(seed.x, obs.x + obs.w));
+      const closestY = Math.max(obs.y, Math.min(seed.y, obs.y + obs.h));
+      const dx = seed.x - closestX;
+      const dy = seed.y - closestY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < seed.radius * seed.radius) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = seed.radius - dist;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        seed.x += nx * overlap;
+        seed.y += ny * overlap;
+        if (Math.abs(nx) > 0.5) seed.vx = 0;
+        if (Math.abs(ny) > 0.5) seed.vy = 0;
+      }
+    }
+
+    // Gap hazard check (falling into a ground gap drains hydration & lifts seed back)
+    for (const gap of state.gaps) {
+      if (seed.x > gap.x + 6 && seed.x < gap.x + gap.w - 6 && seed.y >= H - 64) {
+        state.hydration -= 18 * dt;
+        seed.vy = -160;
+      }
+    }
+
     // Distance & hydration drain
     state.distance += (state.scrollSpeed * dt) / 10;
     state.score += dt * 12;
@@ -497,6 +555,36 @@
       ctx.lineTo(x + 5, H - 62);
       ctx.lineTo(x + 10, H - 52);
       ctx.fill();
+    }
+
+    // Terrain gaps (crevices in the ground)
+    for (const gap of state.gaps) {
+      ctx.fillStyle = "#160f0a";
+      ctx.fillRect(gap.x, H - 52, gap.w, 52);
+      ctx.fillStyle = "#2b1d12";
+      ctx.fillRect(gap.x + 6, H - 52, gap.w - 12, 12);
+    }
+
+    // Foreground hills (solid terrain mounds)
+    for (const hill of state.hills) {
+      ctx.fillStyle = "#3a8f4d";
+      ctx.beginPath();
+      ctx.ellipse(hill.x, hill.y, hill.rx, hill.ry, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#52b765";
+      ctx.beginPath();
+      ctx.ellipse(hill.x - 8, hill.y - 4, hill.rx * 0.72, hill.ry * 0.55, 0, Math.PI, 0);
+      ctx.fill();
+    }
+
+    // Solid terrain obstacles (stone/wood pillars)
+    for (const obs of state.obstacles) {
+      ctx.fillStyle = "#5c4d42";
+      ctx.beginPath();
+      ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 5);
+      ctx.fill();
+      ctx.fillStyle = "#7a685b";
+      ctx.fillRect(obs.x + 4, obs.y + 4, 6, obs.h - 8);
     }
 
     // Platforms (mossy wood)
