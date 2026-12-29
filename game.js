@@ -77,6 +77,13 @@
     hazards: [],
     spawnTimer: 0,
     hazardTimer: 0,
+    wind: {
+      angle: 0,
+      strength: 55,
+      targetAngle: 0,
+      targetStrength: 55,
+      timer: 4,
+    },
   };
 
   function initAmbient() {
@@ -264,8 +271,21 @@
     const maxSpeed = 240;
     const damping = Math.pow(0.08, dt);
 
-    seed.vx = (seed.vx + moveX * accel * dt) * damping;
-    seed.vy = (seed.vy + moveY * accel * dt) * damping;
+    // Update wind system
+    state.wind.timer -= dt;
+    if (state.wind.timer <= 0) {
+      state.wind.targetAngle = Math.random() * Math.PI * 2;
+      state.wind.targetStrength = 45 + Math.random() * 65;
+      state.wind.timer = 4 + Math.random() * 3;
+    }
+    state.wind.angle += (state.wind.targetAngle - state.wind.angle) * Math.min(1, dt * 1.5);
+    state.wind.strength += (state.wind.targetStrength - state.wind.strength) * Math.min(1, dt * 1.5);
+
+    const windForceX = Math.cos(state.wind.angle) * state.wind.strength;
+    const windForceY = Math.sin(state.wind.angle) * state.wind.strength;
+
+    seed.vx = (seed.vx + (moveX * accel + windForceX * 2.2) * dt) * damping;
+    seed.vy = (seed.vy + (moveY * accel + windForceY * 2.2) * dt) * damping;
 
     seed.vx = Math.max(-maxSpeed, Math.min(maxSpeed, seed.vx));
     seed.vy = Math.max(-maxSpeed, Math.min(maxSpeed, seed.vy));
@@ -605,10 +625,12 @@
 
     ctx.restore();
 
-    // Draw carried seeds trailing gently behind the player
+    // Draw carried seeds trailing gently behind the player, pushed by wind
+    const windPushX = Math.cos(state.wind.angle) * 10;
+    const windPushY = Math.sin(state.wind.angle) * 10;
     for (let i = 0; i < state.carriedSeeds; i++) {
-      const offsetX = -18 - i * 13;
-      const offsetY = 10 + Math.sin(state.time * 5 + i * 1.1) * 4;
+      const offsetX = -18 - i * 13 + windPushX * (0.4 + i * 0.15);
+      const offsetY = 10 + Math.sin(state.time * 5 + i * 1.1) * 4 + windPushY * (0.4 + i * 0.15);
       ctx.save();
       ctx.translate(s.x + offsetX, s.y + offsetY);
       ctx.fillStyle = "#8bc34a";
@@ -703,9 +725,56 @@
     update(dt);
     drawBackground();
     drawEntities();
-    if (state.running) drawSeed();
+    if (state.running) {
+      drawSeed();
+      drawWindIndicator();
+    }
 
     requestAnimationFrame(loop);
+  }
+
+  function drawWindIndicator() {
+    const cx = W / 2;
+    const cy = 78;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Pill backdrop
+    ctx.fillStyle = "rgba(16, 36, 25, 0.7)";
+    ctx.strokeStyle = "rgba(186, 230, 180, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-58, -18, 116, 36, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = "#c4d7c0";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("WIND", -44, 0);
+
+    // Rotating arrow
+    ctx.save();
+    ctx.translate(22, 0);
+    ctx.rotate(state.wind.angle);
+    ctx.strokeStyle = "#7fd17a";
+    ctx.fillStyle = "#7fd17a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(10, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.lineTo(5, -5);
+    ctx.lineTo(5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
   }
 
   // Input listeners
