@@ -170,12 +170,29 @@
     // Fertile location deposit zone (right side of meadow)
     const fertileX = W - 95;
     const fertileY = H - 58;
-    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 48) {
-      state.seedsCollected += state.carriedSeeds;
-      state.score += state.carriedSeeds * 60;
+    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 52) {
+      const plantedNow = state.carriedSeeds;
+      const bonus = plantedNow * 60;
+      state.seedsCollected += plantedNow;
+      state.score += bonus;
       state.carriedSeeds = 0;
+      state.popups = state.popups || [];
+      state.popups.push({
+        x: fertileX,
+        y: fertileY - 34,
+        text: `+${bonus} Planted!`,
+        life: 1.2,
+      });
       playTone(523.25, 0.14, "triangle", 0.1);
       setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
+    }
+
+    if (state.popups) {
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        state.popups[i].y -= 28 * dt;
+        state.popups[i].life -= dt;
+        if (state.popups[i].life <= 0) state.popups.splice(i, 1);
+      }
     }
 
     updateHud();
@@ -476,12 +493,29 @@
     // Fertile location deposit zone (right side of meadow)
     const fertileX = W - 95;
     const fertileY = H - 58;
-    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 48) {
-      state.seedsCollected += state.carriedSeeds;
-      state.score += state.carriedSeeds * 60;
+    if (state.carriedSeeds > 0 && Math.hypot(seed.x - fertileX, seed.y - fertileY) < 52) {
+      const plantedNow = state.carriedSeeds;
+      const bonus = plantedNow * 60;
+      state.seedsCollected += plantedNow;
+      state.score += bonus;
       state.carriedSeeds = 0;
+      state.popups = state.popups || [];
+      state.popups.push({
+        x: fertileX,
+        y: fertileY - 34,
+        text: `+${bonus} Planted!`,
+        life: 1.2,
+      });
       playTone(523.25, 0.14, "triangle", 0.1);
       setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
+    }
+
+    if (state.popups) {
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        state.popups[i].y -= 28 * dt;
+        state.popups[i].life -= dt;
+        if (state.popups[i].life <= 0) state.popups.splice(i, 1);
+      }
     }
 
     updateHud();
@@ -816,6 +850,18 @@
     if (state.running) {
       drawSeed();
       drawWindIndicator();
+    }
+
+    if (state.popups) {
+      for (const pop of state.popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pop.life));
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "bold 15px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
     }
 
     requestAnimationFrame(loop);
