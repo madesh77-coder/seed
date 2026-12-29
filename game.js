@@ -279,56 +279,6 @@
   function resetGame() {
     setupLevel(1);
   }
-      angle: 0,
-      invuln: 0,
-    };
-    state.collectibles = [
-      { x: 260, y: 330, r: 12, type: "seed", bobOffset: 0.4 },
-      { x: 505, y: 260, r: 12, type: "seed", bobOffset: 1.5 },
-      { x: 750, y: 310, r: 12, type: "seed", bobOffset: 2.6 },
-      { x: 380, y: 150, r: 12, type: "seed", bobOffset: 3.4 },
-      { x: 640, y: 180, r: 12, type: "seed", bobOffset: 4.2 },
-    ];
-    state.hazards = [];
-    // Gentle training wind in Level 1
-    state.wind = {
-      angle: 0,
-      strength: 25,
-      targetAngle: 0,
-      targetStrength: 25,
-      timer: 6,
-    };
-    // Fertile location deposit zones
-    const zones = state.fertileZones.length ? state.fertileZones : [{ x: W - 95, y: H - 52 }];
-    for (const zone of zones) {
-      if (state.carriedSeeds > 0 && Math.hypot(seed.x - zone.x, seed.y - (zone.y - 6)) < 52) {
-        const plantedNow = state.carriedSeeds;
-        const bonus = plantedNow * 60;
-        state.seedsCollected += plantedNow;
-        state.score += bonus;
-        state.carriedSeeds = 0;
-        state.popups = state.popups || [];
-        state.popups.push({
-          x: zone.x,
-          y: zone.y - 40,
-          text: `+${bonus} Planted!`,
-          life: 1.2,
-        });
-        playTone(523.25, 0.14, "triangle", 0.1);
-        setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 90);
-      }
-    }
-
-    if (state.popups) {
-      for (let i = state.popups.length - 1; i >= 0; i--) {
-        state.popups[i].y -= 28 * dt;
-        state.popups[i].life -= dt;
-        if (state.popups[i].life <= 0) state.popups.splice(i, 1);
-      }
-    }
-
-    updateHud();
-  }
 
   function updateHud() {
     hydrationBar.style.width = `${Math.max(0, Math.min(100, state.hydration))}%`;
