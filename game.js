@@ -153,7 +153,7 @@
     state.seedsCollected = 0;
     state.carriedSeeds = 0;
     state.distance = 0;
-    state.timeLeft = level === 1 ? 90 : 60;
+    state.timeLeft = level === 1 ? 90 : 75;
     state.hydration = 100;
     state.scrollSpeed = level === 1 ? 170 : 210;
     state.time = 0;
@@ -412,15 +412,15 @@
     state.wind.timer -= dt;
     if (state.wind.timer <= 0) {
       state.wind.targetAngle = Math.random() * Math.PI * 2;
-      const minStr = state.level === 2 ? 95 : 35;
-      const rangeStr = state.level === 2 ? 80 : 40;
+      const minStr = state.level === 2 ? 70 : 25;
+      const rangeStr = state.level === 2 ? 60 : 30;
       state.wind.targetStrength = minStr + Math.random() * rangeStr;
-      state.wind.timer = state.level === 2 ? 2.0 + Math.random() * 1.2 : 4 + Math.random() * 3;
+      state.wind.timer = state.level === 2 ? 2.4 + Math.random() * 1.4 : 4.5 + Math.random() * 2.5;
     }
-    state.wind.angle += (state.wind.targetAngle - state.wind.angle) * Math.min(1, dt * (state.level === 2 ? 2.2 : 1.5));
-    state.wind.strength += (state.wind.targetStrength - state.wind.strength) * Math.min(1, dt * (state.level === 2 ? 2.2 : 1.5));
+    state.wind.angle += (state.wind.targetAngle - state.wind.angle) * Math.min(1, dt * (state.level === 2 ? 2.0 : 1.4));
+    state.wind.strength += (state.wind.targetStrength - state.wind.strength) * Math.min(1, dt * (state.level === 2 ? 2.0 : 1.4));
 
-    const carryWindMult = 1 + state.carriedSeeds * 0.12;
+    const carryWindMult = 1 + state.carriedSeeds * (state.level === 2 ? 0.08 : 0.04);
     const windForceX = Math.cos(state.wind.angle) * state.wind.strength * carryWindMult;
     const windForceY = Math.sin(state.wind.angle) * state.wind.strength * carryWindMult;
 
@@ -548,8 +548,8 @@
     state.timeLeft -= dt;
     state.distance += (state.scrollSpeed * dt) / 10;
     state.score += dt * 12;
-    state.hydration -= 3.4 * dt;
-    state.scrollSpeed = 170 + Math.min(90, state.distance * 0.08);
+    state.hydration -= (state.level === 1 ? 2.4 : 3.4) * dt;
+    state.scrollSpeed = (state.level === 1 ? 170 : 200) + Math.min(80, state.distance * 0.08);
 
     // Spawn items
     state.spawnTimer -= dt;
@@ -558,10 +558,12 @@
       state.spawnTimer = 0.75 + Math.random() * 0.7;
     }
 
-    state.hazardTimer -= dt;
-    if (state.hazardTimer <= 0) {
-      spawnHazard();
-      state.hazardTimer = 1.15 + Math.random() * 1.1;
+    if (state.level === 2) {
+      state.hazardTimer -= dt;
+      if (state.hazardTimer <= 0) {
+        spawnHazard();
+        state.hazardTimer = 1.6 + Math.random() * 1.0;
+      }
     }
 
     // Update collectibles
